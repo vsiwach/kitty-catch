@@ -68,9 +68,12 @@ async def main():
     global block_x, block_y, block_speed, golden
 
     while running:
+        tapped = False
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                tapped = True
 
         # Move the cat with the arrow keys
         keys = pygame.key.get_pressed()
@@ -79,12 +82,20 @@ async def main():
         if keys[pygame.K_RIGHT]:
             x = x + speed
 
-        # On the start screen, press space to start
-        if keys[pygame.K_SPACE]:
+        # Or touch the left or right side of the screen
+        touching = pygame.mouse.get_pressed()[0]
+        touch_x = pygame.mouse.get_pos()[0]
+        if touching and touch_x < 300:
+            x = x - speed
+        if touching and touch_x >= 300:
+            x = x + speed
+
+        # On the start screen, press space or tap to start
+        if keys[pygame.K_SPACE] or tapped:
             started = True
 
-        # After a game over, press space to play again
-        if lives == 0 and keys[pygame.K_SPACE]:
+        # After a game over, press space or tap to play again
+        if lives == 0 and (keys[pygame.K_SPACE] or tapped):
             score = 0
             lives = 3
             x = 270
@@ -131,10 +142,10 @@ async def main():
         if not started:
             title_picture = title_font.render("Kitty Catch", True, "orange")
             screen.blit(title_picture, (122, 110))
-            move_picture = font.render("Move with the left and right arrows", True, "white")
-            screen.blit(move_picture, (61, 200))
-            start_picture = font.render("Press space to start", True, "white")
-            screen.blit(start_picture, (166, 240))
+            move_picture = font.render("Use the arrow keys or touch the sides", True, "white")
+            screen.blit(move_picture, (47, 200))
+            start_picture = font.render("Press space or tap to start", True, "white")
+            screen.blit(start_picture, (121, 240))
         elif golden:
             screen.blit(golden_picture, (block_x, block_y))
         else:
@@ -148,8 +159,8 @@ async def main():
         if lives == 0:
             over_picture = font.render("Game over!", True, "red")
             screen.blit(over_picture, (225, 180))
-            again_picture = font.render("Press space to play again", True, "white")
-            screen.blit(again_picture, (125, 220))
+            again_picture = font.render("Press space or tap to play again", True, "white")
+            screen.blit(again_picture, (82, 220))
         pygame.display.flip()
         clock.tick(60)
         await asyncio.sleep(0)  # let the browser have a turn
