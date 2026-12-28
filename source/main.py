@@ -9,6 +9,29 @@ on_web = sys.platform == "emscripten"
 if on_web:
     from platform import window
 
+    # iPhones keep sound off until a finger lifts off the screen.
+    # This JavaScript turns the sound on when that happens.
+    window.eval("""
+        window.gameSounds = [];
+        const OldAudio = window.AudioContext || window.webkitAudioContext;
+        window.AudioContext = window.webkitAudioContext = class extends OldAudio {
+            constructor(...options) {
+                super(...options);
+                window.gameSounds.push(this);
+            }
+        };
+        const turnOnSound = () => {
+            for (const sound of window.gameSounds) {
+                if (sound.state !== "running" && sound.state !== "closed") {
+                    sound.resume();
+                }
+            }
+        };
+        for (const action of ["touchend", "pointerup", "click", "keydown"]) {
+            window.addEventListener(action, turnOnSound, true);
+        }
+    """)
+
 pygame.init()
 screen = pygame.display.set_mode((600, 400))
 pygame.display.set_caption("Kitty Catch")
