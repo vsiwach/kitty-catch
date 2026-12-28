@@ -1,0 +1,160 @@
+import asyncio
+import random
+import sys
+from pathlib import Path
+import pygame
+
+# On a website, the high score is saved in the browser instead of a file
+on_web = sys.platform == "emscripten"
+if on_web:
+    from platform import window
+
+pygame.init()
+screen = pygame.display.set_mode((600, 400))
+pygame.display.set_caption("Kitty Catch")
+running = True
+
+# The cat's starting position and speed
+clock = pygame.time.Clock()
+x = 270
+y = 330
+speed = 6
+
+# The falling fish's starting position and speed
+block_x = random.randint(0, 560)
+block_y = 0
+block_speed = 3
+golden = False
+
+# The score and lives, and the font used to show them
+score = 0
+high_score = 0
+lives = 3
+font = pygame.font.Font(None, 40)
+
+# The start screen shows until this is True
+started = False
+title_font = pygame.font.Font(None, 90)
+
+# Load the saved high score, if there is one
+save_file = Path(__file__).with_name("high_score.txt")
+if on_web:
+    high_score = int(window.localStorage.getItem("kitty_catch_high_score") or 0)
+elif save_file.exists():
+    high_score = int(save_file.read_text())
+
+
+def save_high_score():
+    if on_web:
+        window.localStorage.setItem("kitty_catch_high_score", str(high_score))
+    else:
+        save_file.write_text(str(high_score))
+
+
+# Load the pictures
+folder = Path(__file__).parent
+cat_picture = pygame.image.load(folder / "cat.png")
+fish_picture = pygame.image.load(folder / "fish.png")
+golden_picture = pygame.image.load(folder / "golden_fish.png")
+background_picture = pygame.image.load(folder / "background.png")
+
+# Load the sounds
+catch_sound = pygame.mixer.Sound(folder / "catch.ogg")
+miss_sound = pygame.mixer.Sound(folder / "miss.ogg")
+
+
+async def main():
+    global running, x, score, high_score, lives, started
+    global block_x, block_y, block_speed, golden
+
+    while running:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+
+        # Move the cat with the arrow keys
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_LEFT]:
+            x = x - speed
+        if keys[pygame.K_RIGHT]:
+            x = x + speed
+
+        # On the start screen, press space to start
+        if keys[pygame.K_SPACE]:
+            started = True
+
+        # After a game over, press space to play again
+        if lives == 0 and keys[pygame.K_SPACE]:
+            score = 0
+            lives = 3
+            x = 270
+            block_speed = 3
+
+        # Keep the cat on the screen
+        if x < 0:
+            x = 0
+        if x > 540:
+            x = 540
+
+        # Make the fish fall, but only after starting and while there are lives left
+        if started and lives > 0:
+            block_y = block_y + block_speed
+
+        # If the fish gets past the bottom, lose a life
+        if block_y > 400:
+            lives = lives - 1
+            miss_sound.play()
+            block_y = 0
+            block_x = random.randint(0, 560)
+            golden = random.randint(1, 5) == 1
+
+        # If the cat touches the fish, that's a catch!
+        player = pygame.Rect(x, y, 60, 60)
+        block = pygame.Rect(block_x, block_y, 40, 40)
+        if player.colliderect(block):
+            if golden:
+                score = score + 5
+            else:
+                score = score + 1
+            catch_sound.play()
+            if score > high_score:
+                high_score = score
+                save_high_score()
+            block_speed = block_speed + 0.25
+            block_y = 0
+            block_x = random.randint(0, 560)
+            golden = random.randint(1, 5) == 1
+
+        # Draw everything
+        screen.blit(background_picture, (0, 0))
+        screen.blit(cat_picture, (x, y))
+        if not started:
+            title_picture = title_font.render("Kitty Catch", True, "orange")
+            screen.blit(title_picture, (122, 110))
+            move_picture = font.render("Move with the left and right arrows", True, "white")
+            screen.blit(move_picture, (61, 200))
+            start_picture = font.render("Press space to start", True, "white")
+            screen.blit(start_picture, (166, 240))
+        elif golden:
+            screen.blit(golden_picture, (block_x, block_y))
+        else:
+            screen.blit(fish_picture, (block_x, block_y))
+        score_picture = font.render(f"Score: {score}", True, "white")
+        screen.blit(score_picture, (10, 10))
+        high_picture = font.render(f"Best: {high_score}", True, "white")
+        screen.blit(high_picture, (250, 10))
+        lives_picture = font.render(f"Lives: {lives}", True, "white")
+        screen.blit(lives_picture, (480, 10))
+        if lives == 0:
+            over_picture = font.render("Game over!", True, "red")
+            screen.blit(over_picture, (225, 180))
+            again_picture = font.render("Press space to play again", True, "white")
+            screen.blit(again_picture, (125, 220))
+        pygame.display.flip()
+        clock.tick(60)
+        await asyncio.sleep(0)  # let the browser have a turn
+
+    pygame.quit()
+
+
+asyncio.run(main())
